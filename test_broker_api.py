@@ -2,9 +2,10 @@ import base64
 import hashlib
 import os
 
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 # Generate ephemeral test keys BEFORE importing broker_api
 _net_priv = X25519PrivateKey.generate()
@@ -15,9 +16,18 @@ os.environ["TRUSTED_FP_NET_TRIAGE"] = hashlib.sha256(_net_pub).hexdigest()
 
 from fastapi.testclient import TestClient  # noqa: E402
 import broker_api  # noqa: E402
-from cerberus_core import _derive_wrap_key, agent_unwrap_session  # noqa: E402
+from cerberus_core import agent_unwrap_session  # noqa: E402
 
 client = TestClient(broker_api.app)
+
+
+def _derive_wrap_key(shared_secret: bytes, scope_id: str, agent_id: str) -> bytes:
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=f"cerberus-wrap:{scope_id}:{agent_id}".encode("utf-8"),
+    ).derive(shared_secret)
 
 
 def run_api_tests() -> None:
