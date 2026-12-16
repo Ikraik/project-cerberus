@@ -2,6 +2,12 @@
 
 A lightweight, defensive-first security pipeline for AI agent triage. Cerberus isolates untrusted inputs and sensitive fields behind a deterministic sanitizer, a 60-second TTL vault, and per-agent X25519 + AES-256-GCM field unsealing so small local models only ever see the exact fields they are authorized to process.
 
+> **Scope Note:** This repository implements the **Phase 1 runtime isolation & evaluation pipeline** of the broader **Project Cerberus** threat-modeling specification (mapping OWASP LLM Top 10, MITRE ATLAS, and NIST AI RMF controls into repeatable CI/CD gates).
+
+```text
+[Raw Log] -> [Sanitizer + Canary Tripwire] -> [60s TTL Broker (X25519/AES-GCM)] -> [Zero-Egress Worker + Gemma 2B]
+```
+
 ## Architecture
 
 1. **Ingest & Deterministic Masking (`cerberus_core.py`)**: Single-pass precompiled regex masks secrets, emails, SSNs, phones, IPv4 addresses (excluding version/build strings), and range-checked ports (`1–65535`) with per-run tagged placeholders (`[KIND_idx_tag]`).
