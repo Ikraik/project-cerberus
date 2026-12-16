@@ -1,0 +1,29 @@
+services:
+  broker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    networks:
+      - cerberus_internal
+
+  net_triage:
+    build:
+      context: .
+      dockerfile: agents/net_triage/Dockerfile
+    env_file:
+      - .env
+    environment:
+      - BROKER_URL=http://broker:8000
+    depends_on:
+      - broker
+    networks:
+      - cerberus_internal
+
+networks:
+  cerberus_internal:
+    driver: bridge
+    internal: true
