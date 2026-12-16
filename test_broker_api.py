@@ -40,7 +40,7 @@ def run_api_tests() -> None:
     # 1. Ingest masks PII and activates expected agents
     res = client.post(
         "/ingest",
-        json={"raw_log": "Alert 10.42.8.15:8443 user alice@corp.local SSN 123-45-6789"},
+        json={"text": "Alert 10.42.8.15:8443 user alice@corp.local SSN 123-45-6789"},
     )
     assert res.status_code == 200, f"{res.status_code}: {res.text}"
     data = res.json()
@@ -83,7 +83,7 @@ def run_api_tests() -> None:
     # 4. Canary-quarantined task blocks wrapping with 403
     canary = client.post(
         "/ingest",
-        json={"raw_log": "Exfil AKIAIOSFODNN7CANARY0 from 10.0.0.1"},
+        json={"text": "Exfil AKIAIOSFODNN7CANARY0 from 10.0.0.1"},
     ).json()
     assert canary["canary_triggered"] is True
     assert client.post(
