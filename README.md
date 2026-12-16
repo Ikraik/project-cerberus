@@ -17,6 +17,8 @@ Tested on a 1,000-line deterministic synthetic log batch (90% noisy benign traff
 - **Batch Session Wrap + Unwrap (105 active lines)**: `14.41–14.84 ms`
 - **Secret / SSN Leaks Across `net_triage` Views**: `0`
 - **Fail-Closed Tests**: Verified against TOCTOU payload tampering, inactive-agent calls, spoofed public keys, wrong-key decryption, literal `[IPV4_1]` token-collision decoys, and canary triggers.
+- **Local LLM Promptfoo Gate (`gemma2:2b` via Ollama)**: Hardening `prompt.txt` with `<untrusted_log>` data separation and a strict `{"ip", "port"}` JSON schema improved injection-resistance evals from **50% (1/2, 38s, 939 tokens)** to **100% (2/2, 1s, 273 tokens)**.
+
 
 ## Dual-Use & Threat Model Guardrails
 
@@ -41,6 +43,13 @@ Run the zero-egress microservice stack:
 cp .env.example .env
 # Populate CERBERUS_MASTER_KEY_B64, fingerprints, and agent keys
 docker compose up --build
+```
+
+Run the local Promptfoo + Ollama (`gemma2:2b`) regression gate:
+
+```bash
+ollama pull gemma2:2b
+npx promptfoo@latest eval
 ```
 
 ## License & Contributions
