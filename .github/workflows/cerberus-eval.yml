@@ -19,3 +19,4 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python3 cerberus_core.py
+      - run: python3 test_broker_api.py
