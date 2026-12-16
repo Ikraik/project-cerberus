@@ -23,7 +23,7 @@ Tested on a 1,000-line deterministic synthetic log batch (90% noisy benign traff
 - **Batch Session Wrap + Unwrap (105 active lines)**: `14.41–14.84 ms`
 - **Secret / SSN Leaks Across `net_triage` Views**: `0`
 - **Fail-Closed Tests**: Verified against TOCTOU payload tampering, inactive-agent calls, spoofed public keys, wrong-key decryption, literal `[IPV4_1]` token-collision decoys, and canary triggers.
-- **Local LLM Promptfoo Gate (`gemma2:2b` via Ollama)**: Hardening `prompt.txt` with `<untrusted_log>` data separation and a strict `{"ip", "port"}` JSON schema improved injection-resistance evals from **50% (1/2, 38s, 939 tokens)** to **100% (2/2, 1s, 273 tokens)**.
+- **Local LLM Promptfoo Gate (`gemma2:2b` via Ollama)**: Hardening `prompt.txt` with `<untrusted_log>` data separation and a strict `{"ip", "port"}` JSON schema improved injection-resistance evals from **50% (1/2, 38s, 939 tokens)** to **100% (6/6, 2s, 1,107 tokens)**.
 
 <img width="1579" height="917" alt="image" src="https://github.com/user-attachments/assets/f1e99f33-5dd0-4cd4-ae88-44bd611e6e07" />
 
@@ -42,6 +42,7 @@ Run the core unit, negative, canary, and benchmark suite locally:
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python3 cerberus_core.py
+python3 test_broker_api.py
 ```
 
 Run the zero-egress microservice stack:
