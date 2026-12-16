@@ -1,0 +1,14 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Python & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
