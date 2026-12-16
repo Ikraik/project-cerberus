@@ -42,7 +42,7 @@ def run_api_tests() -> None:
         "/ingest",
         json={"raw_log": "Alert 10.42.8.15:8443 user alice@corp.local SSN 123-45-6789"},
     )
-    assert res.status_code == 200
+    assert res.status_code == 200, f"{res.status_code}: {res.text}"
     data = res.json()
     assert "10.42.8.15" not in data["sanitized_text"]
     assert "123-45-6789" not in data["sanitized_text"]
@@ -53,7 +53,7 @@ def run_api_tests() -> None:
         "/wrap/net_triage",
         json={"task_id": data["task_id"], "agent_pub_b64": net_pub_b64},
     )
-    assert wrap_res.status_code == 200
+    assert wrap_res.status_code == 200, f"{wrap_res.status_code}: {wrap_res.text}"
     w = wrap_res.json()
     ephem_pub = base64.b64decode(w["ephem_pub_b64"])
     shared = _net_priv.exchange(
