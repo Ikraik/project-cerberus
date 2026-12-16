@@ -25,7 +25,7 @@ Tested on a 1,000-line deterministic synthetic log batch (90% noisy benign traff
 - **Fail-Closed Tests**: Verified against TOCTOU payload tampering, inactive-agent calls, spoofed public keys, wrong-key decryption, literal `[IPV4_1]` token-collision decoys, and canary triggers.
 - **Local LLM Promptfoo Gate (`gemma2:2b` via Ollama)**: Hardening `prompt.txt` with `<untrusted_log>` data separation and a strict `{"ip", "port"}` JSON schema improved injection-resistance evals from **50% (1/2, 38s, 939 tokens)** to **100% (2/2, 1s, 273 tokens)**.
 
-<img width="1566" height="615" alt="image" src="https://github.com/user-attachments/assets/59064652-1761-467b-bd8f-3dd4e550ef45" />
+<img width="1579" height="917" alt="image" src="https://github.com/user-attachments/assets/f1e99f33-5dd0-4cd4-ae88-44bd611e6e07" />
 
 ## Dual-Use & Threat Model Guardrails
 
