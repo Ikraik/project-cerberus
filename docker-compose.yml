@@ -1,19 +1,28 @@
 services:
+  sanitizer:
+    build:
+      context: .
+      dockerfile: services/sanitizer/Dockerfile
+    networks:
+      - cerberus_internal
+
   broker:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: services/broker/Dockerfile
     env_file:
       - .env
     ports:
       - "8000:8000"
+    depends_on:
+      - sanitizer
     networks:
       - cerberus_internal
 
   net_triage:
     build:
       context: .
-      dockerfile: agents/net_triage/Dockerfile
+      dockerfile: services/workers/net_triage/Dockerfile
     env_file:
       - .env
     environment:
