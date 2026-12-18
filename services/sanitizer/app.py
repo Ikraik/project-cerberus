@@ -18,7 +18,7 @@ class SanitizeRequest(BaseModel):
 
 def create_sanitizer_app(selection: Optional[RuntimeSelection] = None) -> FastAPI:
     active_sel = selection if selection is not None else select_runtime_profile()
-    service = FastAPI(title="Cerberus Sanitizer Service", version="0.2.1")
+    service = FastAPI(title="Kryptopyle Sanitizer Service", version="0.3.0")
     service.state.selection = active_sel
 
     @service.get("/healthz")

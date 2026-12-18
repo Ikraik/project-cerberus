@@ -19,6 +19,12 @@ SUPPORTED_CIPHERS: Tuple[str, ...] = (CIPHER_AES_256_GCM, CIPHER_CHACHA20_POLY13
 
 ALL_PUBLIC_SERVICES: Tuple[str, ...] = ("sanitizer", "broker", "worker")
 LIGHTWEIGHT_EDGE_SERVICES: Tuple[str, ...] = ("sanitizer", "edge_relay")
+STATELESS_UTILITY_SERVICES: Tuple[str, ...] = (
+    "artifact_scanner",
+    "egress_filter",
+    "rag_guard",
+    "rate_budget",
+)
 
 
 class DeploymentProfile(str, Enum):
@@ -83,7 +89,8 @@ class RuntimeSelection:
         return normalized
 
     def is_service_enabled(self, service_name: str) -> bool:
-        return service_name.strip().lower() in self.enabled_services
+        norm = service_name.strip().lower()
+        return norm in self.enabled_services or norm in STATELESS_UTILITY_SERVICES
 
     def to_public_dict(self) -> Dict[str, object]:
         return {

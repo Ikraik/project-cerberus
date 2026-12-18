@@ -24,11 +24,26 @@ from fastapi.testclient import TestClient  # noqa: E402
 import broker_api  # noqa: E402
 from cerberus.selector import select_runtime_profile  # noqa: E402
 from cerberus_core import agent_unwrap_session  # noqa: E402
+from cerberus.rate_budget import SlidingWindowRateBudget  # noqa: E402
+from services.artifact_scanner.app import create_artifact_scanner_app  # noqa: E402
 from services.broker.app import create_broker_app  # noqa: E402
+from services.egress_filter.app import create_egress_filter_app  # noqa: E402
+from services.rag_guard.app import create_rag_guard_app  # noqa: E402
+from services.rate_budget.app import create_rate_budget_app  # noqa: E402
 from services.sanitizer.app import app as sanitizer_app  # noqa: E402
 
 client = TestClient(broker_api.app)
 sanitizer_client = TestClient(sanitizer_app)
+artifact_client = TestClient(create_artifact_scanner_app())
+egress_client = TestClient(create_egress_filter_app())
+rag_client = TestClient(create_rag_guard_app())
+budget_client = TestClient(
+    create_rate_budget_app(
+        limiter=SlidingWindowRateBudget(
+            window_seconds=60, max_requests_per_window=2, max_tokens_per_window=600
+        )
+    )
+)
 
 
 def run_api_tests() -> None:
@@ -142,7 +157,100 @@ def run_api_tests() -> None:
         == 403
     )
 
-    print("All FastAPI broker, selector, and dual-cipher route tests passed.")
+    # 8. Expanded Ring 1 microservices: artifact_scanner, egress_filter, rag_guard, rate_budget
+    import pathlib
+    import struct
+
+    assert artifact_client.get("/healthz").status_code == 200
+    gguf_b64 = base64.b64encode(b"GGUF" + struct.pack("<I", 3) + b"\x00" * 16).decode("ascii")
+    scan_ok = artifact_client.post(
+        "/scan-artifact", json={"name": "gemma2.gguf", "content_b64": gguf_b64}
+    )
+    assert scan_ok.status_code == 200 and scan_ok.json()["approved"] is True
+
+    bad_pkl_b64 = base64.b64encode(
+        b"\x80\x04\x95\x1a\x00\x00\x00\x00\x00\x00\x00\x8c\x02os\x94\x8c\x06system\x94\x93\x94\x8c\x02id\x94\x85\x94R\x94."
+    ).decode("ascii")
+    bom_bad = artifact_client.post(
+        "/generate-bom",
+        json={
+            "system_name": "edge-gateway",
+            "artifacts": [{"name": "evil.pkl", "content_b64": bad_pkl_b64}],
+            "plugins": {"danger_tool": ["shell:exec"]},
+        },
+    )
+    assert bom_bad.status_code == 200 and bom_bad.json()["approved"] is False
+
+    assert egress_client.get("/healthz").status_code == 200
+    eg_ok = egress_client.post(
+        "/validate-output",
+        json={"output_text": '{"ip": "203.0.113.10", "port": 443}', "target_sink": "generic"},
+    )
+    assert eg_ok.status_code == 200 and eg_ok.json()["safe"] is True
+    eg_ssrf = egress_client.post(
+        "/validate-output",
+        json={"output_text": "Call http://169.254.169.254/latest/api/token", "target_sink": "http"},
+    )
+    assert eg_ssrf.status_code == 200 and eg_ssrf.json()["safe"] is False
+
+    assert rag_client.get("/healthz").status_code == 200
+    rag_res = rag_client.post(
+        "/filter-chunks",
+        json={
+            "requesting_tenant_id": "acme",
+            "requesting_roles": ["analyst"],
+            "chunks": [
+                {
+                    "chunk_id": "k1",
+                    "tenant_id": "acme",
+                    "allowed_roles": ["analyst"],
+                    "text": "Contact bob@acme.org SSN 123-45-6789",
+                },
+                {
+                    "chunk_id": "k2",
+                    "tenant_id": "other_org",
+                    "allowed_roles": ["analyst"],
+                    "text": "Leaked cross-tenant record",
+                },
+            ],
+        },
+    )
+    assert rag_res.status_code == 200
+    assert rag_res.json()["approved_count"] == 1 and rag_res.json()["rejected_count"] == 1
+    assert "123-45-6789" not in rag_res.json()["approved_chunks"][0]["sanitized_text"]
+
+    assert budget_client.get("/healthz").status_code == 200
+    assert (
+        budget_client.post(
+            "/check-budget",
+            json={"principal_id": "svc_a", "prompt_text": "triage 1", "requested_max_tokens": 64},
+        ).status_code
+        == 200
+    )
+    assert (
+        budget_client.post(
+            "/check-budget",
+            json={"principal_id": "svc_a", "prompt_text": "triage 2", "requested_max_tokens": 64},
+        ).status_code
+        == 200
+    )
+    assert (
+        budget_client.post(
+            "/check-budget",
+            json={"principal_id": "svc_a", "prompt_text": "triage 3", "requested_max_tokens": 64},
+        ).status_code
+        == 429
+    )
+
+    # 9. Verify docker-compose.yml container secret separation (no shared global env_file)
+    compose_txt = pathlib.Path("docker-compose.yml").read_text(encoding="utf-8")
+    assert "env_file:" not in compose_txt
+    broker_sec = compose_txt.split("broker:")[1].split("net_triage:")[0]
+    worker_sec = compose_txt.split("net_triage:")[1].split("artifact_scanner:")[0]
+    assert "NET_TRIAGE_PRIV_B64" not in broker_sec
+    assert "CERBERUS_MASTER_KEY_B64" not in worker_sec
+
+    print("All FastAPI broker, selector, Ring 1 guard microservices, and secret-isolation tests passed.")
 
 
 if __name__ == "__main__":

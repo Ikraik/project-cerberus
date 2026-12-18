@@ -5,10 +5,18 @@ from __future__ import annotations
 import time
 
 from cerberus import (
+    ArtifactFormatScanner,
+    BudgetDecision,
     CANARY_TRAPS,
     CIPHER_AES_256_GCM,
     CIPHER_CHACHA20_POLY1305,
     DEFAULT_AGENT_SCOPES,
+    ModelArtifactReport,
+    OutputEgressFilter,
+    OutputFilterResult,
+    RagChunkGuard,
+    RetrievalChunk,
+    SlidingWindowRateBudget,
     SUPPORTED_CIPHERS,
     DeploymentProfile,
     QuarantineError,
@@ -148,11 +156,56 @@ def run_tests() -> None:
 
     ent_sel = select_runtime_profile("enterprise")
     assert ent_sel.negotiate_cipher(None) == CIPHER_AES_256_GCM
+    assert mob_default.is_service_enabled("egress_filter") is True
+    assert mob_default.is_service_enabled("rag_guard") is True
     try:
         ent_sel.negotiate_cipher(CIPHER_CHACHA20_POLY1305)
         raise AssertionError("Expected enterprise policy to reject non-AES cipher")
     except PermissionError:
         pass
+
+    # 8. Ring 1 defensive utilities: ArtifactFormatScanner, OutputEgressFilter, RagChunkGuard, RateBudget
+    import json as _json
+    import struct as _struct
+
+    scanner = ArtifactFormatScanner(allow_pickle_formats=False)
+    gguf_ok = scanner.scan_bytes("gemma2-2b.gguf", b"GGUF" + _struct.pack("<I", 3) + b"\x00" * 16)
+    assert gguf_ok.approved is True and gguf_ok.detected_format == "gguf"
+
+    st_hdr = _json.dumps({"weight": {"dtype": "F16", "shape": [2, 2], "data_offsets": [0, 8]}}).encode("utf-8")
+    st_ok = scanner.scan_bytes("model.safetensors", _struct.pack("<Q", len(st_hdr)) + st_hdr + b"\x00" * 8)
+    assert st_ok.approved is True and st_ok.tensor_count == 1
+
+    evil_pkl = b"\x80\x04\x95\x1a\x00\x00\x00\x00\x00\x00\x00\x8c\x02os\x94\x8c\x06system\x94\x93\x94\x8c\x02id\x94\x85\x94R\x94."
+    pkl_rep = scanner.scan_bytes("poison.pt", evil_pkl)
+    assert pkl_rep.approved is False and any("os.system" in i or "REDUCE" in i for i in pkl_rep.issues)
+    bom = scanner.build_ai_bom("kryptopyle-node", [gguf_ok, st_ok], plugins={"safe_lookup": ["dns:read"]})
+    assert bom["approved"] is True and bom["bom_format"] == "Kryptopyle-AI-BOM-v1"
+
+    egress = OutputEgressFilter()
+    assert egress.validate('{"ip": "198.51.100.7", "port": 443}', "generic").safe is True
+    assert egress.validate("<script>alert(1)</script>", "html").safe is False
+    assert egress.validate("Fetch http://169.254.169.254/latest/meta-data/", "http").safe is False
+    assert egress.validate("SELECT * FROM t WHERE name='' OR '1'='1'", "sql").safe is False
+
+    rag = RagChunkGuard()
+    approved_chunks, rejected_reasons = rag.filter_chunks(
+        requesting_tenant_id="tenant_a",
+        requesting_roles=["soc_analyst"],
+        chunks=[
+            RetrievalChunk("c1", "tenant_a", frozenset({"soc_analyst"}), "Host 10.1.2.3 SSN 123-45-6789"),
+            RetrievalChunk("c2", "tenant_b", frozenset({"soc_analyst"}), "Cross-tenant secret"),
+            RetrievalChunk("c3", "tenant_a", frozenset({"ciso_only"}), "Restricted role doc"),
+        ],
+        run_tag="rag01",
+    )
+    assert len(approved_chunks) == 1 and len(rejected_reasons) == 2
+    assert "123-45-6789" not in approved_chunks[0]["sanitized_text"]
+
+    limiter = SlidingWindowRateBudget(window_seconds=60, max_requests_per_window=2, max_tokens_per_window=500)
+    assert limiter.check_and_consume("user_1", "hello", requested_max_tokens=64).allowed is True
+    assert limiter.check_and_consume("user_1", "world", requested_max_tokens=64).allowed is True
+    assert limiter.check_and_consume("user_1", "third", requested_max_tokens=64).allowed is False
 
     print("All cerberus_core tests passed!")
 

@@ -124,7 +124,7 @@ def create_broker_app(
         selection if selection is not None else select_runtime_profile()
     )
 
-    service = FastAPI(title="Cerberus Broker", version="0.2.1")
+    service = FastAPI(title="Kryptopyle Key-Wrap Broker", version="0.3.0")
     service.state.vault = active_vault
     service.state.trust_provider = active_trust
     service.state.selection = active_sel

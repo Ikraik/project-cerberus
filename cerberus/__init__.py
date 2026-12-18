@@ -1,5 +1,6 @@
-"""Project Cerberus core package: deterministic PII sanitizer, selector, routing, and dual-AEAD crypto."""
+"""Kryptopyle (Project Cerberus) core package: sanitizer, selector, routing, crypto, and Ring 1 guards."""
 
+from cerberus.artifact_scanner import ArtifactFormatScanner, ModelArtifactReport
 from cerberus.crypto import (
     SessionExpiredError,
     UntrustedAgentError,
@@ -12,7 +13,10 @@ from cerberus.crypto import (
     public_key_fingerprint,
     wrap_with_session,
 )
+from cerberus.egress_filter import OutputEgressFilter, OutputFilterResult
 from cerberus.interfaces import TrustProvider, VaultBackend
+from cerberus.rag_guard import RagChunkGuard, RetrievalChunk
+from cerberus.rate_budget import BudgetDecision, SlidingWindowRateBudget
 from cerberus.routing import DEFAULT_AGENT_SCOPES, ingest_and_route
 from cerberus.sanitizer import (
     CANARY_TRAPS,
@@ -24,6 +28,7 @@ from cerberus.sanitizer import (
 from cerberus.selector import (
     CIPHER_AES_256_GCM,
     CIPHER_CHACHA20_POLY1305,
+    STATELESS_UTILITY_SERVICES,
     SUPPORTED_CIPHERS,
     DeploymentProfile,
     RuntimeSelection,
@@ -31,16 +36,25 @@ from cerberus.selector import (
 )
 
 __all__ = [
+    "ArtifactFormatScanner",
+    "BudgetDecision",
     "CANARY_TRAPS",
     "CIPHER_AES_256_GCM",
     "CIPHER_CHACHA20_POLY1305",
     "DEFAULT_AGENT_SCOPES",
     "DeploymentProfile",
+    "ModelArtifactReport",
+    "OutputEgressFilter",
+    "OutputFilterResult",
     "QuarantineError",
+    "RagChunkGuard",
+    "RetrievalChunk",
     "RuntimeSelection",
+    "STATELESS_UTILITY_SERVICES",
     "SUPPORTED_CIPHERS",
     "SanitizeResult",
     "SessionExpiredError",
+    "SlidingWindowRateBudget",
     "TrustProvider",
     "UntrustedAgentError",
     "VaultBackend",
