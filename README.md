@@ -63,7 +63,7 @@ You don't need expensive cloud GPUs to run defensive AI security. Kryptopyle ada
 
 - **Zero Secret Leaks to Triage Workers:** Unauthorized fields (SSNs, credit cards, API keys) remain completely unreadable to the network triage worker, even when tested against prompt-injection decoys.
 - **100% Offline Execution:** Workers run on an isolated internal Docker network (`internal: true`) with zero outbound internet access, powered locally by a compact 2-billion-parameter model (`gemma2:2b` via Ollama).
-- **Defensive-Only Design:** Built strictly for data protection, triage, and safety verification—contains zero offensive payloads, scanning, or lateral-movement features.
+- **Defensive-Only Design:** Built strictly for data protection, triage, and safety verification-contains zero offensive payloads, scanning, or lateral-movement features.
 
 <img width="1579" height="917" alt="Promptfoo local LLM evaluation passing 6 of 6 injection-resistance checks" src="https://github.com/user-attachments/assets/f1e99f33-5dd0-4cd4-ae88-44bd611e6e07" />
 
@@ -117,6 +117,6 @@ npx promptfoo@latest eval
 
 ## License & Contributions
 
-Licensed under **PolyForm Noncommercial 1.0.0** — free for personal, academic, homelab, and noncommercial evaluation. Commercial use requires a separate license from the author.
+Licensed under **PolyForm Noncommercial 1.0.0** - free for personal, academic, homelab, and noncommercial evaluation. Commercial use requires a separate license from the author.
 
 This repository is maintained primarily as an engineering showcase. External pull requests are subject to a Contributor License Agreement (CLA) so commercial licensing rights remain intact.
